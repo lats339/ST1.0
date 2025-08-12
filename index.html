@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sales Tracker</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f4f6f8;
+            color: #333;
+        }
+
+        h1,
+        h2 {
+            text-align: center;
+        }
+
+        .buttons {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        button {
+            padding: 15px 25px;
+            font-size: 16px;
+            border: none;
+            border-radius: 5px;
+            background: #007bff;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        .widget {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px auto;
+            max-width: 400px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .sales-entry {
+            background: #fff;
+            padding: 15px;
+            margin: 20px auto;
+            max-width: 500px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        input,
+        select {
+            padding: 8px;
+            margin: 5px 0;
+            width: 100%;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+        }
+
+        .entry-products {
+            margin-bottom: 10px;
+        }
+
+        .add-product-btn {
+            background: #28a745;
+        }
+
+        .submit-sale {
+            background: #17a2b8;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Sales Tracker</h1>
+
+    <div class="buttons">
+        <button onclick="increment('CV')">CV</button>
+        <button onclick="increment('PP')">PP</button>
+        <button onclick="increment('BTS')">BTS</button>
+        <button onclick="increment('UPG')">UPG</button>
+        <button onclick="increment('P360')">P360</button>
+    </div>
+
+    <div class="widget" id="dashboard"></div>
+
+    <div class="sales-entry">
+        <h2>New Account Sale</h2>
+        <div id="products-list" class="entry-products"></div>
+        <button class="add-product-btn" onclick="addProduct()">Add Product</button>
+        <br><br>
+        <input type="text" id="customerName" placeholder="Customer Name" />
+        <input type="text" id="repName" placeholder="Sales Rep Name" />
+        <button class="submit-sale" onclick="submitAccountSale()">Submit Sale</button>
+    </div>
+
+    <script>
+        const CATEGORIES = ['CV', 'PP', 'BTS', 'UPG', 'P360'];
+        const DASHBOARD = document.getElementById('dashboard');
+        const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxUFwXnFGgCCSqguhUzTpkfumHbuTW1AOQUl0QSQRHhjYA3XvZrvuz7pl2WuT2GEavQDQ/exec'; // Replace with your deployed script URL
+
+        function getTodayKey() {
+            const today = new Date().toISOString().slice(0, 10);
+            return 'sales_' + today;
+        }
+
+        function loadData() {
+            const data = JSON.parse(localStorage.getItem(getTodayKey())) || {};
+            CATEGORIES.forEach(cat => {
+                if (!data[cat]) data[cat] = 0;
+            });
+            return data;
+        }
+
+        function saveData(data) {
+            localStorage.setItem(getTodayKey(), JSON.stringify(data));
+        }
+
+        function increment(category) {
+            const data = loadData();
+            data[category]++;
+            saveData(data);
+            updateDashboard();
+            sendToSheet({ type: 'category', category, date: new Date().toISOString() });
+        }
+
+        function updateDashboard() {
+            const data = loadData();
+            DASHBOARD.innerHTML = `
+        <h2>Today's Sales</h2>
+        ${CATEGORIES.map(cat => `<p><strong>${cat}</strong>: ${data[cat]}</p>`).join('')}
+      `;
+        }
+
+        function addProduct() {
+            const container = document.getElementById('products-list');
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = 'Product Name';
+            container.appendChild(input);
+        }
+
+        function submitAccountSale() {
+            const productInputs = document.querySelectorAll('#products-list input');
+            const products = Array.from(productInputs).map(input => input.value.trim()).filter(Boolean);
+            const customerName = document.getElementById('customerName').value.trim();
+            const repName = document.getElementById('repName').value.trim();
+
+            if (!customerName || !repName || products.length === 0) {
+                alert('Please complete all fields and add at least one product.');
+                return;
+            }
+
+            const payload = {
+                type: 'account_sale',
+                date: new Date().toISOString(),
+                customerName,
+                repName,
+                products
+            };
+
+            sendToSheet(payload);
+
+            // Clear inputs
+            document.getElementById('products-list').innerHTML = '';
+            document.getElementById('customerName').value = '';
+            document.getElementById('repName').value = '';
+            addProduct();
+        }
+
+        function sendToSheet(payload) {
+            fetch(SHEET_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+        }
+
+        // Initialize
+        updateDashboard();
+        addProduct();
+    </script>
+</body>
+
+</html>
